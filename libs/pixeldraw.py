@@ -87,22 +87,59 @@ def clear(r=0, g=0, b=0):
     pxc.clear(r, g, b)
 
 def char(x, y, nameoffile, indxinfile=0, overlapdelete=False):
-
     file = pxb.open_file(nameoffile)
-    fileindex = (indxinfile // 257) * 770 + 1
-    if fileindex == 0:
-        fileindex = 1
-    w = file.read(fileindex)
-    h = file.read(fileindex+1)
-    rh = w * h * 3
-    for i in range(fileindex, fileindex + rh, 3):
-        indx = (i - fileindex) // 3
 
-        r = file.read(i+2)
-        g = file.read(i+3)
-        b = file.read(i+4)
-        if overlapdelete:
+    if not isinstance(indxinfile, int) or indxinfile < 0:
+        raise ValueError("Индекс символа должен быть неотрицательным целым числом")
+
+    # indxinfile — логический индекс из редактора:
+    # каждый блок занимает w * h + 1 индексов.
+    # Физический размер блока в файле: 2 + w * h * 3 байта.
+    address = 1
+    current_index = 0
+
+    while current_index < indxinfile:
+        if address + 1 > file.size():
+            raise IndexError("Символ с таким индексом отсутствует в файле")
+
+        w = file.read(address)
+        h = file.read(address + 1)
+
+        if w == 0 or h == 0:
+            raise ValueError(
+                f"Некорректный размер символа в адресе {address}: {w}x{h}"
+            )
+
+        next_index = current_index + w * h + 1
+        if next_index > indxinfile:
+            raise IndexError("Индекс не указывает на начало символа")
+
+        address += 2 + w * h * 3
+        current_index = next_index
+
+    if address + 1 > file.size():
+        raise IndexError("Символ с таким индексом отсутствует в файле")
+
+    w = file.read(address)
+    h = file.read(address + 1)
+
+    if w == 0 or h == 0:
+        raise ValueError(
+            f"Некорректный размер символа в адресе {address}: {w}x{h}"
+        )
+
+    pixel_count = w * h
+    data_address = address + 2
+    data_size = pixel_count * 3
+
+    if data_address + data_size - 1 > file.size():
+        raise ValueError("Файл содержит неполные RGB-данные символа")
+
+    pixels = file.read_bytes(data_address, data_size)
+
+    for indx in range(pixel_count):
+        offset = indx * 3
+        r, g, b = pixels[offset:offset + 3]
+
+        if overlapdelete or r != 0 or g != 0 or b != 0:
             pxc.writepixelindex(x, y, w, h, indx, r, g, b)
-        else:
-            if r != 0 or g != 0 or b != 0:
-                pxc.writepixelindex(x, y, w, h, indx, r, g, b)
