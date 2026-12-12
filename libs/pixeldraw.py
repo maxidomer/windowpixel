@@ -92,16 +92,13 @@ def char(x, y, nameoffile, indxinfile=0, overlapdelete=False):
     if not isinstance(indxinfile, int) or indxinfile < 0:
         raise ValueError("Индекс символа должен быть неотрицательным целым числом")
 
-    # Внешний индекс символа всегда увеличивается на 257:
-    # 0, 257, 514, 771...
-    # Физические записи в файле имеют переменную длину:
-    # [W][H][R][G][B]...
-    char_number = indxinfile // 257
-
+    # indxinfile — логический индекс из редактора:
+    # каждый блок занимает w * h + 1 индексов.
+    # Физический размер блока в файле: 2 + w * h * 3 байта.
     address = 1
+    current_index = 0
 
-    # Пропускаем предыдущие символы по их реальному размеру в байтах.
-    for _ in range(char_number):
+    while current_index < indxinfile:
         if address + 1 > file.size():
             raise IndexError("Символ с таким индексом отсутствует в файле")
 
@@ -113,7 +110,12 @@ def char(x, y, nameoffile, indxinfile=0, overlapdelete=False):
                 f"Некорректный размер символа в адресе {address}: {w}x{h}"
             )
 
+        next_index = current_index + w * h + 1
+        if next_index > indxinfile:
+            raise IndexError("Индекс не указывает на начало символа")
+
         address += 2 + w * h * 3
+        current_index = next_index
 
     if address + 1 > file.size():
         raise IndexError("Символ с таким индексом отсутствует в файле")
