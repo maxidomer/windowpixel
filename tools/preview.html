@@ -1,0 +1,536 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Sign Editor</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1f29;--line:#343b4b;--text:#edf0f7;--muted:#aab2c3;--accent:#9b7bff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:1180px;margin:24px auto;padding:0 16px}h1{font-size:24px;margin:0 0 16px}
+.layout{display:grid;grid-template-columns:minmax(280px,1fr) 320px;gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.toolbar,.tabs,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,input,select{font:inherit}button{background:#292f3d;color:var(--text);border:1px solid #424b5e;border-radius:8px;padding:8px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}button.active{background:#463879;border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:flex;gap:7px;align-items:center;color:var(--muted)}
+input[type=number],input[type=text],select{background:#10131a;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px;min-width:0}
+input[type=number]{width:76px}input[type=color]{width:40px;height:34px;padding:2px;background:#10131a;border:1px solid var(--line);border-radius:7px}
+#canvasWrap{overflow:auto;background:#0d0f14;border:1px solid var(--line);border-radius:9px;padding:12px;max-height:70vh}
+#grid{display:grid;gap:1px;background:#424958;width:max-content;touch-action:none;user-select:none}.pixel{width:20px;height:20px;background:#000;cursor:crosshair}
+.tab{display:flex;align-items:center;gap:4px}.tab button{padding:7px 10px}.tab button.active{background:#463879;border-color:var(--accent)}
+textarea{width:100%;min-height:180px;resize:vertical;background:#0d0f14;color:#cbd5e1;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.small{color:var(--muted);font-size:12px}.side{display:flex;flex-direction:column;gap:12px}.status{color:var(--muted);min-height:20px;overflow-wrap:anywhere}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.modal.open{display:flex}.dialog{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 20px 70px #0009}
+.dialog h2{font-size:18px;margin:0 0 14px}.fields{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;max-height:260px;overflow:auto;padding:8px;background:#10131a;border:1px solid var(--line);border-radius:8px}.chars label{justify-content:center;gap:4px;background:#202633;border-radius:6px;padding:5px;color:var(--text)}.chars input{margin:0}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.preview{max-width:100%;max-height:180px;image-rendering:pixelated;background:#080a0e;border:1px solid var(--line);margin-top:8px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Pixel Sign Editor</h1>
+<div class="layout">
+<section class="panel">
+  <div class="tabs" id="tabs"></div>
+  <div class="toolbar">
+    <label>Ширина <input id="width" type="number" min="1" max="255" value="16"></label>
+    <label>Высота <input id="height" type="number" min="1" max="255" value="16"></label>
+    <button id="resize">Применить размер</button>
+    <button id="addTab">+ Вкладка</button>
+    <button id="deleteTab">Удалить вкладку</button>
+  </div>
+  <div class="toolbar">
+    <button id="brush" class="active">Кисть</button><button id="eraser">Ластик</button>
+    <label>Цвет <input id="color" type="color" value="#ffffff"></label>
+    <button id="undo">Отменить</button><button id="clear">Очистить</button>
+  </div>
+  <div class="toolbar">
+    <button id="fontImport">Импорт шрифта</button>
+    <button id="imageImport">Импорт изображения</button>
+    <button id="fileImport">Импорт .img / .bin</button>
+    <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+    <input id="imageFile" type="file" accept="image/*" hidden>
+    <input id="dataFile" type="file" accept=".img,.bin,application/octet-stream" hidden>
+  </div>
+  <div id="canvasWrap"><div id="grid"></div></div>
+  <p class="small">ЛКМ — рисовать. Размеры каждой вкладки сохраняются отдельно. Импортированные символы и изображения создаются в новых вкладках.</p>
+</section>
+<aside class="side">
+  <section class="panel">
+    <b>Экспорт / импорт данных</b>
+    <p class="small">Каждый блок: один байт ширины, один байт высоты, затем RGB по 3 байта на пиксель. Вкладки идут подряд без подписей и разделителей.</p>
+    <div class="toolbar"><button id="downloadBin">Скачать .bin</button><button id="downloadImg">Скачать .img</button><button id="copyHex">Копировать HEX</button></div>
+    <div class="status" id="status"></div>
+  </section>
+  <section class="panel">
+    <b>HEX-предпросмотр</b>
+    <p class="small">Отображает все вкладки подряд: WHRGBRGB...WHRGBRGB...</p>
+    <textarea id="hex" readonly spellcheck="false"></textarea>
+  </section>
+  <section class="panel">
+    <b>Индексы для Python char()</b>
+    <p class="small">Индекс начала каждой вкладки. Для 16×16: 0, затем 257, затем 514 и т. д.</p>
+    <textarea id="pythonIndexes" readonly spellcheck="false" style="min-height:70px"></textarea>
+    <div class="toolbar" style="margin-top:8px;margin-bottom:0">
+      <button id="copyIndexes">Копировать Python-список</button>
+    </div>
+  </section>
+</aside>
+</div>
+</main>
+
+<div class="modal" id="fontModal"><div class="dialog">
+  <h2>Импорт шрифта</h2>
+  <div class="small" id="fontName">Шрифт не выбран</div>
+  <div class="fields">
+    <label>Высота <input id="fontHeight" type="number" min="1" max="255" value="16"></label>
+    <label>Ширина <input id="fontWidth" type="number" min="1" max="255" value="12"></label>
+  </div>
+  <p class="small">Выбери символы, которые нужно добавить. Каждый символ станет отдельной вкладкой.</p>
+  <div class="toolbar">
+    <button id="selectAllChars">Выбрать все</button>
+    <button id="clearChars">Снять выбор</button>
+  </div>
+  <div class="chars" id="charList"></div>
+  <div class="dialog-actions">
+    <button data-close="fontModal">Отмена</button>
+    <button class="active" id="applyFont">Импортировать символы</button>
+  </div>
+</div></div>
+
+<div class="modal" id="imageModal"><div class="dialog">
+  <h2>Импорт изображения</h2>
+  <div class="small" id="imageName">Изображение не выбрано</div>
+  <div class="fields">
+    <label>Высота <input id="imageHeight" type="number" min="1" max="255" value="16"></label>
+    <label>Ширина <input id="imageWidth" type="number" min="1" max="255" value="16"></label>
+  </div>
+  <p class="small">Изображение будет масштабировано точно под указанные размеры без сохранения пропорций.</p>
+  <canvas id="imagePreview" class="preview" width="1" height="1"></canvas>
+  <div class="dialog-actions">
+    <button data-close="imageModal">Отмена</button>
+    <button class="active" id="applyImage">Импортировать</button>
+  </div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const MAX_DIM=255;
+let tabs=[makeTab(16,16)],activeTab=0,tool='brush',painting=false;
+let loadedFont=null,loadedImage=null,fontObjectUrl=null;
+
+function makeTab(w,h,pixels=null,name='') {
+  return {w,h,pixels:pixels||Array(w*h).fill('000000'),history:[],name};
+}
+function current(){return tabs[activeTab]}
+function blank(w,h){return Array(w*h).fill('000000')}
+function pushHistory(tab=current()){
+  tab.history.push(tab.pixels.slice());
+  if(tab.history.length>100)tab.history.shift();
+}
+function clampDim(value){return Math.max(1,Math.min(MAX_DIM,Number(value)||1))}
+function setStatus(text){$('status').textContent=text}
+function hexToRgb(hex){
+  return [parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
+}
+
+function renderTabs(){
+  const host=$('tabs');
+  host.innerHTML='';
+  tabs.forEach((tab,i)=>{
+    const wrap=document.createElement('div');
+    wrap.className='tab';
+    const b=document.createElement('button');
+    b.textContent=tab.name||`Вкладка ${i+1}`;
+    b.classList.toggle('active',i===activeTab);
+    b.onclick=()=>{activeTab=i;renderAll()};
+    wrap.appendChild(b);
+    host.appendChild(wrap);
+  });
+  $('deleteTab').disabled=tabs.length<=1;
+}
+
+function renderGrid(){
+  const tab=current(),grid=$('grid');
+  grid.innerHTML='';
+  grid.style.gridTemplateColumns=`repeat(${tab.w},20px)`;
+  tab.pixels.forEach((c,i)=>{
+    const cell=document.createElement('div');
+    cell.className='pixel';
+    cell.style.background='#'+c;
+    cell.dataset.index=i;
+    cell.addEventListener('pointerdown',e=>{e.preventDefault();startPaint(i)});
+    cell.addEventListener('pointerenter',()=>{if(painting)paint(i)});
+    grid.appendChild(cell);
+  });
+  $('width').value=tab.w;
+  $('height').value=tab.h;
+  updateHex();
+}
+
+function renderAll(){renderTabs();renderGrid()}
+
+/* Индексы для char():
+   первая вкладка начинается с 0;
+   каждая следующая прибавляет W*H + 1.
+   Для 16x16: 0, 257, 514...
+*/
+function getCharIndexes(){
+  let index=0;
+  return tabs.map(t=>{
+    const current=index;
+    index+=t.w*t.h+1;
+    return current;
+  });
+}
+
+function updateHex(){
+  $('hex').value=tabs.map(t=>
+    t.w.toString(16).padStart(2,'0')+
+    t.h.toString(16).padStart(2,'0')+
+    t.pixels.join('')
+  ).join('');
+
+  $('pythonIndexes').value='char_indexes = ['+getCharIndexes().join(', ')+']';
+}
+
+function paint(i){
+  const tab=current();
+  const color=tool==='eraser'?'000000':$('color').value.slice(1).toLowerCase();
+  if(tab.pixels[i]===color)return;
+  tab.pixels[i]=color;
+  const cell=$('grid').children[i];
+  if(cell)cell.style.background='#'+color;
+  updateHex();
+}
+
+function startPaint(i){
+  if(!painting)pushHistory();
+  painting=true;
+  paint(i);
+}
+window.addEventListener('pointerup',()=>painting=false);
+
+$('brush').onclick=()=>setTool('brush');
+$('eraser').onclick=()=>setTool('eraser');
+
+function setTool(t){
+  tool=t;
+  $('brush').classList.toggle('active',t==='brush');
+  $('eraser').classList.toggle('active',t==='eraser');
+}
+
+$('resize').onclick=()=>{
+  const t=current();
+  const nw=clampDim($('width').value);
+  const nh=clampDim($('height').value);
+  const next=blank(nw,nh);
+  pushHistory(t);
+  for(let y=0;y<Math.min(t.h,nh);y++)
+    for(let x=0;x<Math.min(t.w,nw);x++)
+      next[y*nw+x]=t.pixels[y*t.w+x];
+  t.w=nw;t.h=nh;t.pixels=next;
+  renderGrid();
+  setStatus(`Размер вкладки: ${nw} × ${nh}`);
+};
+
+$('undo').onclick=()=>{
+  const t=current();
+  if(!t.history.length){setStatus('Нет действий для отмены.');return}
+  t.pixels=t.history.pop();
+  renderGrid();
+  setStatus('Последнее действие отменено.');
+};
+
+$('clear').onclick=()=>{
+  const t=current();
+  pushHistory(t);
+  t.pixels=blank(t.w,t.h);
+  renderGrid();
+  setStatus('Полотно очищено.');
+};
+
+$('addTab').onclick=()=>{
+  tabs.push(makeTab(16,16));
+  activeTab=tabs.length-1;
+  renderAll();
+  setStatus('Добавлена новая вкладка.');
+};
+
+$('deleteTab').onclick=()=>{
+  if(tabs.length<=1)return;
+  tabs.splice(activeTab,1);
+  activeTab=Math.max(0,activeTab-1);
+  renderAll();
+  setStatus('Вкладка удалена.');
+};
+
+function makeBinary(){
+  const total=tabs.reduce((n,t)=>n+2+t.pixels.length*3,0);
+  const bytes=new Uint8Array(total);
+  let p=0;
+  for(const t of tabs){
+    bytes[p++]=t.w;
+    bytes[p++]=t.h;
+    for(const c of t.pixels){
+      const [r,g,b]=hexToRgb(c);
+      bytes[p++]=r;bytes[p++]=g;bytes[p++]=b;
+    }
+  }
+  return bytes;
+}
+
+function downloadBytes(ext){
+  const bytes=makeBinary();
+  const blob=new Blob([bytes],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`pixel_sign.${ext}`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setStatus(`Файл .${ext} создан: ${bytes.length.toLocaleString('ru-RU')} байт; вкладок: ${tabs.length}.`);
+}
+
+$('downloadBin').onclick=()=>downloadBytes('bin');
+$('downloadImg').onclick=()=>downloadBytes('img');
+
+$('copyHex').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('hex').value);
+    setStatus('HEX всех вкладок скопирован.');
+  }catch{
+    $('hex').focus();$('hex').select();
+    document.execCommand('copy');
+    setStatus('HEX выделен для копирования.');
+  }
+};
+
+$('copyIndexes').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('pythonIndexes').value);
+    setStatus('Python-список индексов скопирован.');
+  }catch{
+    $('pythonIndexes').focus();$('pythonIndexes').select();
+    document.execCommand('copy');
+    setStatus('Python-список выделен для копирования.');
+  }
+};
+
+// Общие модальные окна
+function openModal(id){$(id).classList.add('open')}
+function closeModal(id){$(id).classList.remove('open')}
+
+document.querySelectorAll('[data-close]').forEach(b=>
+  b.onclick=()=>closeModal(b.dataset.close)
+);
+document.querySelectorAll('.modal').forEach(m=>
+  m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)})
+);
+
+function addImportedTab(w,h,pixels,name){
+  tabs.push(makeTab(w,h,pixels,name));
+  activeTab=tabs.length-1;
+  renderAll();
+}
+
+// Импорт шрифта
+const DEFAULT_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя.,:;!?+-=*/()[]{}<>_ ';
+
+$('fontImport').onclick=()=>$('fontFile').click();
+
+$('fontFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  try{
+    if(fontObjectUrl)URL.revokeObjectURL(fontObjectUrl);
+    fontObjectUrl=URL.createObjectURL(file);
+    const family='ImportedFont_'+Date.now();
+    const face=new FontFace(family,`url(${JSON.stringify(fontObjectUrl)})`);
+    await face.load();
+    document.fonts.add(face);
+    loadedFont={family,fileName:file.name};
+    $('fontName').textContent=`Выбран шрифт: ${file.name}`;
+    buildCharList();
+    openModal('fontModal');
+  }catch(err){
+    setStatus('Не удалось загрузить шрифт. Проверь файл TTF/OTF/WOFF. '+err.message);
+  }
+};
+
+function buildCharList(){
+  const host=$('charList');
+  host.innerHTML='';
+  for(const ch of Array.from(DEFAULT_CHARS)){
+    const label=document.createElement('label');
+    const cb=document.createElement('input');
+    cb.type='checkbox';
+    cb.value=ch;
+    cb.checked=/[A-Za-zА-Яа-яЁё0-9]/.test(ch);
+    const span=document.createElement('span');
+    span.textContent=ch===' '?'␠':ch;
+    label.append(cb,span);
+    host.appendChild(label);
+  }
+}
+
+$('selectAllChars').onclick=()=>
+  document.querySelectorAll('#charList input').forEach(c=>c.checked=true);
+
+$('clearChars').onclick=()=>
+  document.querySelectorAll('#charList input').forEach(c=>c.checked=false);
+
+function renderGlyph(ch,w,h,family){
+  const scale=4;
+  const src=document.createElement('canvas');
+  src.width=w*scale;src.height=h*scale;
+  const ctx=src.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,src.width,src.height);
+  ctx.fillStyle='#fff';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+
+  let size=h*scale*0.88;
+  ctx.font=`${size}px "${family}"`;
+  let metrics=ctx.measureText(ch);
+  if(metrics.width>w*scale*0.94)
+    size*=((w*scale*0.94)/metrics.width);
+
+  ctx.font=`${size}px "${family}"`;
+  ctx.fillText(ch,src.width/2,src.height/2);
+
+  const out=document.createElement('canvas');
+  out.width=w;out.height=h;
+  const ox=out.getContext('2d',{willReadFrequently:true});
+  ox.imageSmoothingEnabled=true;
+  ox.drawImage(src,0,0,w,h);
+
+  const data=ox.getImageData(0,0,w,h).data;
+  const pixels=[];
+  for(let i=0;i<data.length;i+=4){
+    const v=data[i+3]===0?0:Math.round((data[i]+data[i+1]+data[i+2])/3*data[i+3]/255);
+    const c=v.toString(16).padStart(2,'0');
+    pixels.push(c+c+c);
+  }
+  return pixels;
+}
+
+$('applyFont').onclick=()=>{
+  if(!loadedFont){setStatus('Сначала выбери файл шрифта.');return}
+  const w=clampDim($('fontWidth').value);
+  const h=clampDim($('fontHeight').value);
+  const chars=[...document.querySelectorAll('#charList input:checked')].map(c=>c.value);
+  if(!chars.length){setStatus('Выбери хотя бы один символ.');return}
+  for(const ch of chars)
+    addImportedTab(w,h,renderGlyph(ch,w,h,loadedFont.family),`«${ch===' '?'пробел':ch}»`);
+  closeModal('fontModal');
+  renderAll();
+  setStatus(`Импортировано символов: ${chars.length}; размер каждого: ${w} × ${h}.`);
+};
+
+// Импорт растрового изображения
+$('imageImport').onclick=()=>$('imageFile').click();
+
+$('imageFile').onchange=e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{
+    loadedImage={img,url,name:file.name};
+    $('imageName').textContent=`Выбрано: ${file.name} (${img.naturalWidth} × ${img.naturalHeight})`;
+    $('imageWidth').value=Math.min(255,img.naturalWidth);
+    $('imageHeight').value=Math.min(255,img.naturalHeight);
+    drawImagePreview();
+    openModal('imageModal');
+  };
+  img.onerror=()=>{
+    URL.revokeObjectURL(url);
+    setStatus('Не удалось открыть изображение.');
+  };
+  img.src=url;
+};
+
+function drawImagePreview(){
+  if(!loadedImage)return;
+  const w=clampDim($('imageWidth').value);
+  const h=clampDim($('imageHeight').value);
+  const c=$('imagePreview');
+  c.width=w;c.height=h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=true;
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(loadedImage.img,0,0,w,h);
+}
+
+$('imageWidth').oninput=drawImagePreview;
+$('imageHeight').oninput=drawImagePreview;
+
+$('applyImage').onclick=()=>{
+  if(!loadedImage)return;
+  const w=clampDim($('imageWidth').value);
+  const h=clampDim($('imageHeight').value);
+  const c=document.createElement('canvas');
+  c.width=w;c.height=h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(loadedImage.img,0,0,w,h);
+  const data=ctx.getImageData(0,0,w,h).data;
+  const pixels=[];
+  for(let i=0;i<data.length;i+=4){
+    const a=data[i+3]/255;
+    const r=Math.round(data[i]*a);
+    const g=Math.round(data[i+1]*a);
+    const b=Math.round(data[i+2]*a);
+    pixels.push([r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''));
+  }
+  addImportedTab(w,h,pixels,loadedImage.name);
+  URL.revokeObjectURL(loadedImage.url);
+  loadedImage=null;
+  closeModal('imageModal');
+  setStatus(`Изображение импортировано: ${w} × ${h}.`);
+};
+
+// Импорт пользовательского .img/.bin: последовательность блоков [W][H][RGB...]
+$('fileImport').onclick=()=>$('dataFile').click();
+
+$('dataFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  try{
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    let p=0,imported=[];
+    while(p<bytes.length){
+      if(p+2>bytes.length)throw new Error('В конце файла не хватает двух байтов размера.');
+      const w=bytes[p++];
+      const h=bytes[p++];
+      if(!w||!h)throw new Error(`Недопустимый размер блока около байта ${p-2}.`);
+      const need=w*h*3;
+      if(p+need>bytes.length)throw new Error(`Блок ${w}×${h} обрезан: не хватает RGB-данных.`);
+      const pixels=[];
+      for(let i=0;i<w*h;i++){
+        const r=bytes[p++],g=bytes[p++],b=bytes[p++];
+        pixels.push([r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''));
+      }
+      imported.push({w,h,pixels});
+    }
+    if(!imported.length)throw new Error('Файл пуст.');
+    for(let i=0;i<imported.length;i++){
+      const t=imported[i];
+      addImportedTab(t.w,t.h,t.pixels,`${file.name} ${i+1}`);
+    }
+    renderAll();
+    setStatus(`Импортировано блоков: ${imported.length} из ${file.name}.`);
+  }catch(err){
+    setStatus('Ошибка импорта: '+err.message);
+  }
+};
+
+renderAll();
+</script>
+</body>
+</html>
