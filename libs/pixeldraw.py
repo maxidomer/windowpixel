@@ -86,8 +86,9 @@ def fill(x, y, color):
 def clear(r=0, g=0, b=0):
     pxc.clear(r, g, b)
 
-def char(x, y, filename, indxinfile):
-    file = pxb.open_file(filename)
+def char(x, y, nameoffile, indxinfile=0, overlapdelete=False):
+
+    file = pxb.open_file(nameoffile)
     fileindex = (indxinfile // 257) * 770 + 1
     if fileindex == 0:
         fileindex = 1
@@ -100,5 +101,8 @@ def char(x, y, filename, indxinfile):
         r = file.read(i+2)
         g = file.read(i+3)
         b = file.read(i+4)
-
-        pxc.writepixelindex(x, y, w, h, indx, r, g, b)
+        if overlapdelete:
+            pxc.writepixelindex(x, y, w, h, indx, r, g, b)
+        else:
+            if r != 0 or g != 0 or b != 0:
+                pxc.writepixelindex(x, y, w, h, indx, r, g, b)
