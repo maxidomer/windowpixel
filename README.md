@@ -1,5 +1,11 @@
 # Документация библиотек Pixel
 
+## Добавление библиотеки
+
+```python
+import pixelcore as pxc
+```
+
 ## 1. pixelcore.py — ядро библиотеки
 
 Отвечает за создание окна, холста, отрисовку пикселей и обновление экрана.
@@ -17,15 +23,15 @@
 | fps | Частота обновления |
 
 Пример:
-
-    pxc.init(800, 600, (160, 120), "Pixel Window", 60)
-
+```python
+pxc.init(800, 600, (160, 120), "Pixel Window", 60)
+```
 ### pixeldraw(x, y, r, g, b)
 
 Рисует один пиксель заданного RGB-цвета.
-
-    pxc.pixeldraw(10, 20, 255, 0, 0)
-
+```python
+pxc.pixeldraw(10, 20, 255, 0, 0)
+```
 Если координаты находятся за пределами холста, ничего не происходит.
 
 ### pixelget(x, y)
@@ -92,16 +98,16 @@
 | r, g, b | RGB-цвет |
 
 Перевод индекса в координаты:
-
-    px = x + i % w
-    py = y + i // w
-
+```python
+px = x + i % w
+py = y + i // w
+```
 Пример для области 16×16:
-
-    pxc.writepixelindex(0, 0, 16, 16, 0, 255, 0, 0)
-    pxc.writepixelindex(0, 0, 16, 16, 1, 0, 255, 0)
-    pxc.writepixelindex(0, 0, 16, 16, 16, 0, 0, 255)
-
+```python
+pxc.writepixelindex(0, 0, 16, 16, 0, 255, 0, 0)
+pxc.writepixelindex(0, 0, 16, 16, 1, 0, 255, 0)
+pxc.writepixelindex(0, 0, 16, 16, 16, 0, 0, 255)
+```
 ---
 
 ## 2. pixeldraw.py — графические инструменты
@@ -158,15 +164,21 @@
 | Параметр | Описание |
 |---|---|
 | x, y | Координаты вывода |
-| filename | Путь к файлу |
+| nameoffile| Путь к файлу |
 | indxinfile | Индекс блока символа |
+| overlapdelete |удаляет всё что под областью|
 
 Пример:
-
-    pxd.char(0, 0, "pixelfont.bin", 514)
-
+```python
+pxd.char(0, 0, "pixelfont.bin", 514, true)
+```
 Функция использует pixelbyte.open_file() для чтения данных и pixelcore.writepixelindex() для отрисовки.
 
+Текущая формула адреса заголовка:
+```python
+fileindex = (indxinfile // 257) * 770 + 1
+```
+Затем считываются:
 Формат каждого блока:
 
 - 1 байт — ширина;
@@ -199,9 +211,9 @@
 ### open_file(path)
 
 Открывает существующий файл или создаёт новый.
-
-    file = pxb.open_file("data.bin")
-
+```python
+file = pxb.open_file("data.bin")
+```
 Возвращает объект ByteFile.
 
 ### read(address)
@@ -391,41 +403,41 @@
 ---
 
 ## 5. Пример использования всех библиотек
+```python
+import pixelcore as pxc
+import pixeldraw as pxd
+import pixelbyte as pxb
+import pixelinput as pxi
 
-    import pixelcore as pxc
-    import pixeldraw as pxd
-    import pixelbyte as pxb
-    import pixelinput as pxi
+pxc.init(800, 600, (160, 120), "Pixel Test", 60)
 
-    pxc.init(800, 600, (160, 120), "Pixel Test", 60)
+file = pxb.open_file("data.bin")
 
-    file = pxb.open_file("data.bin")
+while pxc.running():
 
-    while pxc.running():
+    if pxi.key_pressed("c"):
+        pxd.clear()
 
-        if pxi.key_pressed("c"):
-            pxd.clear()
+    if pxi.mouse_down(1) and pxi.mouse_inside():
+        x, y = pxi.mouse_pos()
+        pxc.pixeldraw(x, y, 255, 255, 255)
 
-        if pxi.mouse_down(1) and pxi.mouse_inside():
-            x, y = pxi.mouse_pos()
-            pxc.pixeldraw(x, y, 255, 255, 255)
+    if pxi.key_pressed("space"):
+        pxd.char(0, 0, "pixelfont.bin", 514)
 
-        if pxi.key_pressed("space"):
-            pxd.char(0, 0, "pixelfont.bin", 514)
+    pxc.update()
 
-        pxc.update()
-
-    pxc.quit()
-
+pxc.quit()
+```
 ---
 
 ## 6. Особенности и ограничения текущей версии
 
 1. Адреса pixelbyte начинаются с 1. Для сравнения с HxD нужно вычесть 1.
 2. HEX и DEC — разные системы записи чисел. Методы pixelbyte принимают целые числа Python.
-3. RGB-компоненты должны находиться в диапазоне от 0 до 255.
-4. writepixelindex() использует w в операциях % и //, поэтому ширина не должна быть равна нулю.
-5. char() поддерживает блоки разных размеров. Индекс должен указывать точно на начало блока и рассчитывается как сумма предыдущих значений w × h + 1.
+3. -
+4. -
+5. Формула char() использует фиксированный размер блока 16×16 и не подходит для произвольных размеров.
 6. resize_canvas() создаёт новый пустой холст.
 7. update() растягивает изображение до размера окна, поэтому пропорции могут измениться.
 8. mouse_pressed() проверяет удержание кнопки, поскольку вызывает mouse_down().
