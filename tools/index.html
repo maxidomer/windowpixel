@@ -394,30 +394,31 @@ function renderGlyph(ch,w,h,family){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
 
-  // Сохраняем обычный размер шрифта. Маленькие глифы ставим влево-вниз,
-  // а если глиф не помещается — уменьшаем его и центрируем в рамке.
-  let size=h*scale*0.88;
+  // Начинаем с единого базового размера, не зависящего от рамки.
+  // Маленькие глифы сохраняют размер; большие уменьшаются до W × H.
+  let size=100*scale;
   ctx.font=`${size}px "${family}"`;
   let metrics=ctx.measureText(ch);
   let inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
   let inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
-  const doesNotFit=inkW>src.width || inkH>src.height;
+  const fit=inkW>0 && inkH>0
+    ? Math.min(1,src.width/inkW,src.height/inkH)
+    : 1;
+  const wasScaledDown=fit<1;
 
-  if(doesNotFit && inkW>0 && inkH>0){
-    size*=Math.min(src.width/inkW,src.height/inkH);
+  if(wasScaledDown){
+    size*=fit;
     ctx.font=`${size}px "${family}"`;
     metrics=ctx.measureText(ch);
-    inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
-    inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
   }
 
   let x,baseline;
-  if(doesNotFit){
-    // После уменьшения — центрируем глиф по его видимым границам.
+  if(wasScaledDown){
+    // Уменьшенный глиф располагается по центру рамки.
     x=(src.width+metrics.actualBoundingBoxLeft-metrics.actualBoundingBoxRight)/2;
     baseline=(src.height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   }else{
-    // Если глиф маленький — прижимаем его к левому и нижнему краям.
+    // Маленький глиф сохраняет исходный размер и прижимается влево-вниз.
     x=metrics.actualBoundingBoxLeft;
     baseline=src.height-metrics.actualBoundingBoxDescent;
   }
