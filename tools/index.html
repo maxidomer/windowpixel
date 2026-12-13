@@ -59,18 +59,18 @@ textarea{width:100%;min-height:180px;resize:vertical;background:#0d0f14;color:#c
 <aside class="side">
   <section class="panel">
     <b>Экспорт / импорт данных</b>
-    <p class="small">Каждый блок: [W][H][RGB...]. После ширины и высоты сразу идут RGB-байты по 3 байта на пиксель.</p>
+    <p class="small">Каждый блок: [W][H][00][RGB...]. После ширины и высоты идёт пустой байт 00, затем RGB-байты по 3 байта на пиксель.</p>
     <div class="toolbar"><button id="downloadBin">Скачать .bin</button><button id="downloadImg">Скачать .img</button><button id="copyHex">Копировать HEX</button></div>
     <div class="status" id="status"></div>
   </section>
   <section class="panel">
     <b>HEX-предпросмотр</b>
-    <p class="small">Отображает все вкладки подряд: WHRGBRGB...WHRGBRGB...</p>
+    <p class="small">Отображает все вкладки подряд: WH00RGBRGB...WH00RGBRGB...</p>
     <textarea id="hex" readonly spellcheck="false"></textarea>
   </section>
   <section class="panel">
     <b>Индексы для Python char()</b>
-    <p class="small">Байтовое смещение начала каждой вкладки. Для 16×16: 0, затем 770, затем 1540 и т. д.</p>
+    <p class="small">Байтовое смещение начала каждой вкладки. Для 16×16: 0, затем 771, затем 1542 и т. д.</p>
     <textarea id="pythonIndexes" readonly spellcheck="false" style="min-height:70px"></textarea>
     <div class="toolbar" style="margin-top:8px;margin-bottom:0">
       <button id="copyIndexes">Копировать Python-список</button>
@@ -174,14 +174,14 @@ function renderAll(){renderTabs();renderGrid()}
 
 /* Байтовые смещения для char():
    первая вкладка начинается с 0;
-   каждая следующая прибавляет 2 байта заголовка + W*H*3 байта RGB.
-   Для 16x16: 0, 770, 1540...
+   каждая следующая прибавляет 3 байта заголовка (W, H, 00) + W*H*3 байта RGB.
+   Для 16x16: 0, 771, 1542...
 */
 function getCharIndexes(){
   let index=0;
   return tabs.map(t=>{
     const current=index;
-    index+=2+t.w*t.h*3;
+    index+=3+t.w*t.h*3;
     return current;
   });
 }
@@ -190,6 +190,7 @@ function updateHex(){
   $('hex').value=tabs.map(t=>
     t.w.toString(16).padStart(2,'0')+
     t.h.toString(16).padStart(2,'0')+
+    '00'+
     t.pixels.join('')
   ).join('');
 
@@ -268,12 +269,13 @@ $('deleteTab').onclick=()=>{
 };
 
 function makeBinary(){
-  const total=tabs.reduce((n,t)=>n+2+t.pixels.length*3,0);
+  const total=tabs.reduce((n,t)=>n+3+t.pixels.length*3,0);
   const bytes=new Uint8Array(total);
   let p=0;
   for(const t of tabs){
     bytes[p++]=t.w;
     bytes[p++]=t.h;
+    bytes[p++]=0;
     for(const c of t.pixels){
       const [r,g,b]=hexToRgb(c);
       bytes[p++]=r;bytes[p++]=g;bytes[p++]=b;
@@ -494,7 +496,7 @@ $('applyImage').onclick=()=>{
   setStatus(`Изображение импортировано: ${w} × ${h}.`);
 };
 
-// Импорт пользовательского .img/.bin: последовательность блоков [W][H][RGB...]
+// Импорт пользовательского .img/.bin: последовательность блоков [W][H][00][RGB...]
 $('fileImport').onclick=()=>$('dataFile').click();
 
 $('dataFile').onchange=async e=>{
@@ -505,9 +507,10 @@ $('dataFile').onchange=async e=>{
     const bytes=new Uint8Array(await file.arrayBuffer());
     let p=0,imported=[];
     while(p<bytes.length){
-      if(p+2>bytes.length)throw new Error('В конце файла не хватает заголовка [W][H].');
+      if(p+3>bytes.length)throw new Error('В конце файла не хватает заголовка [W][H][00].');
       const w=bytes[p++];
       const h=bytes[p++];
+      p++; // пропустить пустой байт 00
       if(!w||!h)throw new Error(`Недопустимый размер блока около байта ${p-3}.`);
       const need=w*h*3;
       if(p+need>bytes.length)throw new Error(`Блок ${w}×${h} обрезан: не хватает RGB-данных.`);
