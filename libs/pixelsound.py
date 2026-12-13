@@ -110,6 +110,7 @@ def stop_tone():
 
 
 def play(path, volume=1.0, loops=0, maxtime=0, fade_ms=0):
+    global _tone_active
     """
     Воспроизводит аудиофайл через pygame.mixer.
 
@@ -131,7 +132,6 @@ def play(path, volume=1.0, loops=0, maxtime=0, fade_ms=0):
     if not pygame.mixer.get_init():
         init()
 
-    global _tone_active
     sound = pygame.mixer.Sound(os.fspath(path))
     sound.set_volume(float(volume))
 
