@@ -13,6 +13,7 @@ import pygame
 
 _channel = None
 _tone_sound = None
+_tone_active = False
 _sample_rate = 44100
 
 
@@ -59,7 +60,7 @@ def play_tone(frequency, volume=0.5):
     volume — громкость от 0.0 до 1.0.
     Для остановки вызови stop_tone() или stop().
     """
-    global _tone_sound
+    global _tone_sound, _tone_active
 
     if not isinstance(frequency, (int, float)) or frequency <= 0:
         raise ValueError("frequency должна быть положительным числом")
@@ -91,6 +92,7 @@ def play_tone(frequency, volume=0.5):
     channel = _get_channel()
     channel.stop()
     channel.play(_tone_sound, loops=-1)
+    _tone_active = True
     return channel
 
 
@@ -101,8 +103,10 @@ def tone(frequency, volume=0.5):
 
 def stop_tone():
     """Останавливает текущий тон, если он запущен."""
-    if _channel is not None and _tone_sound is not None:
+    global _tone_active
+    if _channel is not None and _tone_active:
         _channel.stop()
+    _tone_active = False
 
 
 def play(path, volume=1.0, loops=0, maxtime=0, fade_ms=0):
@@ -127,12 +131,14 @@ def play(path, volume=1.0, loops=0, maxtime=0, fade_ms=0):
     if not pygame.mixer.get_init():
         init()
 
+    global _tone_active
     sound = pygame.mixer.Sound(os.fspath(path))
     sound.set_volume(float(volume))
 
     channel = _get_channel()
     channel.stop()
     channel.play(sound, loops=loops, maxtime=int(maxtime), fade_ms=int(fade_ms))
+    _tone_active = False
     return channel
 
 
@@ -158,8 +164,10 @@ def unpause():
 
 def stop():
     """Останавливает текущее воспроизведение — тон или файл."""
+    global _tone_active
     if _channel is not None:
         _channel.stop()
+    _tone_active = False
 
 
 def is_playing():
