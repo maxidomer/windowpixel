@@ -406,13 +406,16 @@ function renderGlyph(ch,w,h,family){
   const out=document.createElement('canvas');
   out.width=w;out.height=h;
   const ox=out.getContext('2d',{willReadFrequently:true});
-  ox.imageSmoothingEnabled=true;
+  // Масштабирование ближайшим соседом: без сглаживания и промежуточных пикселей.
+  ox.imageSmoothingEnabled=false;
   ox.drawImage(src,0,0,w,h);
 
   const data=ox.getImageData(0,0,w,h).data;
   const pixels=[];
   for(let i=0;i<data.length;i+=4){
-    const v=data[i+3]===0?0:Math.round((data[i]+data[i+1]+data[i+2])/3*data[i+3]/255);
+    const value=Math.round((data[i]+data[i+1]+data[i+2])/3);
+    // Убираем полутоновые края шрифта: только чёрный или белый пиксель.
+    const v=value>=128?255:0;
     const c=v.toString(16).padStart(2,'0');
     pixels.push(c+c+c);
   }
