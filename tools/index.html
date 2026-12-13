@@ -391,32 +391,47 @@ function renderGlyph(ch,w,h,family){
   ctx.fillStyle='#000';
   ctx.fillRect(0,0,src.width,src.height);
   ctx.fillStyle='#fff';
-  // Рисуем символ относительно центра, а не привязываем его к левому/верхнему краю.
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+  ctx.textBaseline='alphabetic';
 
+  // Сначала подбираем размер по реальным границам нарисованного символа,
+  // а не по высоте строки шрифта: это предотвращает обрезание крайних пикселей.
   let size=h*scale*0.88;
-  ctx.font=`${size}px "${family}"`;
-  let metrics=ctx.measureText(ch);
-  if(metrics.width>w*scale*0.94)
-    size*=((w*scale*0.94)/metrics.width);
+  const margin=scale;
+  let metrics;
+  for(let i=0;i<3;i++){
+    ctx.font=`${size}px "${family}"`;
+    metrics=ctx.measureText(ch);
+    const inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
+    const inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+    const fit=Math.min(
+      1,
+      (src.width-2*margin)/Math.max(1,inkW),
+      (src.height-2*margin)/Math.max(1,inkH)
+    );
+    size*=fit;
+  }
 
   ctx.font=`${size}px "${family}"`;
-  ctx.fillText(ch,src.width/2,src.height/2);
+  metrics=ctx.measureText(ch);
+  const left=metrics.actualBoundingBoxLeft;
+  const right=metrics.actualBoundingBoxRight;
+  const ascent=metrics.actualBoundingBoxAscent;
+  const descent=metrics.actualBoundingBoxDescent;
+  const x=(src.width+left-right)/2;
+  const baseline=(src.height+ascent-descent)/2;
+  ctx.fillText(ch,x,baseline);
 
   const out=document.createElement('canvas');
   out.width=w;out.height=h;
   const ox=out.getContext('2d',{willReadFrequently:true});
-  // Масштабирование из центра: компенсируем смещение на половину исходного пикселя.
-  // Сглаживание отключено, поэтому используются только ближайшие пиксели.
   ox.imageSmoothingEnabled=false;
-  ox.drawImage(src,0.5,0.5,src.width-1,src.height-1,0,0,w,h);
+  ox.drawImage(src,0,0,src.width,src.height,0,0,w,h);
 
   const data=ox.getImageData(0,0,w,h).data;
   const pixels=[];
   for(let i=0;i<data.length;i+=4){
     const value=Math.round((data[i]+data[i+1]+data[i+2])/3);
-    // Убираем полутоновые края шрифта: только чёрный или белый пиксель.
     const v=value>=128?255:0;
     const c=v.toString(16).padStart(2,'0');
     pixels.push(c+c+c);
