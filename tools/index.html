@@ -394,26 +394,18 @@ function renderGlyph(ch,w,h,family){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
 
-  // Заглавные буквы масштабируются в рамку, как в прежней версии.
-  // Строчные и небольшие знаки сохраняют меньший размер и смещаются
-  // к левому нижнему краю, если помещаются.
   const isUppercase=ch!==ch.toLowerCase() && ch===ch.toUpperCase();
-  const pad=scale; // один выходной пиксель запаса от обрезания
-  const maxW=src.width-pad*2;
-  const maxH=src.height-pad*2;
 
+  // Не оставляем искусственную рамку/отступ: доступна вся область W × H.
   let size=h*scale;
   ctx.font=`${size}px "${family}"`;
   let metrics=ctx.measureText(ch);
   let inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
   let inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
 
-  // Для заглавных букв подгоняем видимую область под всю рамку.
-  // Для остальных символов оставляем базовый размер, уменьшая только
-  // те, которые действительно не помещаются.
   let fit=1;
   if(inkW>0 && inkH>0){
-    const frameFit=Math.min(maxW/inkW,maxH/inkH);
+    const frameFit=Math.min(src.width/inkW,src.height/inkH);
     fit=isUppercase?frameFit:Math.min(1,frameFit);
   }
   if(fit!==1){
@@ -425,13 +417,12 @@ function renderGlyph(ch,w,h,family){
   const scaledToFrame=isUppercase || fit<1;
   let x,baseline;
   if(scaledToFrame){
-    // Заглавные и уменьшенные символы центрируются по видимым границам.
     x=(src.width+metrics.actualBoundingBoxLeft-metrics.actualBoundingBoxRight)/2;
     baseline=(src.height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   }else{
-    // Небольшие символы остаются у левого нижнего края.
-    x=pad+metrics.actualBoundingBoxLeft;
-    baseline=src.height-pad-metrics.actualBoundingBoxDescent;
+    // Маленькие символы прижимаются к левому и нижнему краям без padding.
+    x=metrics.actualBoundingBoxLeft;
+    baseline=src.height-metrics.actualBoundingBoxDescent;
   }
   ctx.fillText(ch,x,baseline);
 
