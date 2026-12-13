@@ -391,6 +391,7 @@ function renderGlyph(ch,w,h,family){
   ctx.fillStyle='#000';
   ctx.fillRect(0,0,src.width,src.height);
   ctx.fillStyle='#fff';
+  // Рисуем символ относительно центра, а не привязываем его к левому/верхнему краю.
   ctx.textAlign='center';
   ctx.textBaseline='middle';
 
@@ -406,9 +407,10 @@ function renderGlyph(ch,w,h,family){
   const out=document.createElement('canvas');
   out.width=w;out.height=h;
   const ox=out.getContext('2d',{willReadFrequently:true});
-  // Масштабирование ближайшим соседом: без сглаживания и промежуточных пикселей.
+  // Масштабирование из центра: компенсируем смещение на половину исходного пикселя.
+  // Сглаживание отключено, поэтому используются только ближайшие пиксели.
   ox.imageSmoothingEnabled=false;
-  ox.drawImage(src,0,0,w,h);
+  ox.drawImage(src,0.5,0.5,src.width-1,src.height-1,0,0,w,h);
 
   const data=ox.getImageData(0,0,w,h).data;
   const pixels=[];
