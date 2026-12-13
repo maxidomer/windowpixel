@@ -394,29 +394,33 @@ function renderGlyph(ch,w,h,family){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
 
-  // Подгоняем видимые границы глифа под всю рамку пользователя W × H.
-  // Масштабирование может как увеличивать, так и уменьшать исходный символ.
-  let size=100*scale;
-  let metrics;
+  // Сохраняем обычный размер шрифта. Маленькие глифы ставим влево-вниз,
+  // а если глиф не помещается — уменьшаем его и центрируем в рамке.
+  let size=h*scale*0.88;
   ctx.font=`${size}px "${family}"`;
-  metrics=ctx.measureText(ch);
+  let metrics=ctx.measureText(ch);
   let inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
   let inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+  const doesNotFit=inkW>src.width || inkH>src.height;
 
-  if(inkW>0 && inkH>0){
+  if(doesNotFit && inkW>0 && inkH>0){
     size*=Math.min(src.width/inkW,src.height/inkH);
-  }else{
-    size=h*scale;
+    ctx.font=`${size}px "${family}"`;
+    metrics=ctx.measureText(ch);
+    inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
+    inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
   }
 
-  ctx.font=`${size}px "${family}"`;
-  metrics=ctx.measureText(ch);
-  const left=metrics.actualBoundingBoxLeft;
-  const right=metrics.actualBoundingBoxRight;
-  const ascent=metrics.actualBoundingBoxAscent;
-  const descent=metrics.actualBoundingBoxDescent;
-  const x=(src.width+left-right)/2;
-  const baseline=(src.height+ascent-descent)/2;
+  let x,baseline;
+  if(doesNotFit){
+    // После уменьшения — центрируем глиф по его видимым границам.
+    x=(src.width+metrics.actualBoundingBoxLeft-metrics.actualBoundingBoxRight)/2;
+    baseline=(src.height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+  }else{
+    // Если глиф маленький — прижимаем его к левому и нижнему краям.
+    x=metrics.actualBoundingBoxLeft;
+    baseline=src.height-metrics.actualBoundingBoxDescent;
+  }
   ctx.fillText(ch,x,baseline);
 
   const out=document.createElement('canvas');
