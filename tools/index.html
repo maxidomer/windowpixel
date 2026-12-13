@@ -59,13 +59,13 @@ textarea{width:100%;min-height:180px;resize:vertical;background:#0d0f14;color:#c
 <aside class="side">
   <section class="panel">
     <b>Экспорт / импорт данных</b>
-    <p class="small">Каждый блок: [W][H][00][RGB...]. После ширины и высоты идёт один пустой байт, затем RGB по 3 байта на пиксель.</p>
+    <p class="small">Каждый блок: [W][H][RGB...]. После ширины и высоты сразу идут RGB-байты по 3 байта на пиксель.</p>
     <div class="toolbar"><button id="downloadBin">Скачать .bin</button><button id="downloadImg">Скачать .img</button><button id="copyHex">Копировать HEX</button></div>
     <div class="status" id="status"></div>
   </section>
   <section class="panel">
     <b>HEX-предпросмотр</b>
-    <p class="small">Отображает все вкладки подряд: WH00RGBRGB...WH00RGBRGB...</p>
+    <p class="small">Отображает все вкладки подряд: WHRGBRGB...WHRGBRGB...</p>
     <textarea id="hex" readonly spellcheck="false"></textarea>
   </section>
   <section class="panel">
@@ -190,7 +190,6 @@ function updateHex(){
   $('hex').value=tabs.map(t=>
     t.w.toString(16).padStart(2,'0')+
     t.h.toString(16).padStart(2,'0')+
-    '00'+
     t.pixels.join('')
   ).join('');
 
@@ -269,13 +268,12 @@ $('deleteTab').onclick=()=>{
 };
 
 function makeBinary(){
-  const total=tabs.reduce((n,t)=>n+3+t.pixels.length*3,0);
+  const total=tabs.reduce((n,t)=>n+2+t.pixels.length*3,0);
   const bytes=new Uint8Array(total);
   let p=0;
   for(const t of tabs){
     bytes[p++]=t.w;
     bytes[p++]=t.h;
-    bytes[p++]=0;
     for(const c of t.pixels){
       const [r,g,b]=hexToRgb(c);
       bytes[p++]=r;bytes[p++]=g;bytes[p++]=b;
@@ -496,7 +494,7 @@ $('applyImage').onclick=()=>{
   setStatus(`Изображение импортировано: ${w} × ${h}.`);
 };
 
-// Импорт пользовательского .img/.bin: последовательность блоков [W][H][00][RGB...]
+// Импорт пользовательского .img/.bin: последовательность блоков [W][H][RGB...]
 $('fileImport').onclick=()=>$('dataFile').click();
 
 $('dataFile').onchange=async e=>{
@@ -507,10 +505,9 @@ $('dataFile').onchange=async e=>{
     const bytes=new Uint8Array(await file.arrayBuffer());
     let p=0,imported=[];
     while(p<bytes.length){
-      if(p+3>bytes.length)throw new Error('В конце файла не хватает заголовка [W][H][00].');
+      if(p+2>bytes.length)throw new Error('В конце файла не хватает заголовка [W][H].');
       const w=bytes[p++];
       const h=bytes[p++];
-      p++; // пропустить пустой байт-разделитель
       if(!w||!h)throw new Error(`Недопустимый размер блока около байта ${p-3}.`);
       const need=w*h*3;
       if(p+need>bytes.length)throw new Error(`Блок ${w}×${h} обрезан: не хватает RGB-данных.`);
