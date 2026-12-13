@@ -411,14 +411,15 @@ function renderGlyph(ch,w,h,family){
 
   let x,baseline;
   if(doesNotFit){
-    // Если пришлось уменьшить — центрируем по видимым границам.
+    // После масштабирования центрируем по горизонтали.
     x=(src.width+metrics.actualBoundingBoxLeft-metrics.actualBoundingBoxRight)/2;
-    baseline=(src.height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   }else{
-    // Если помещается — только позиционируем влево и вниз, не меняя масштаб.
+    // Если символ и так помещается — прижимаем его к левому краю.
     x=metrics.actualBoundingBoxLeft;
-    baseline=src.height-metrics.actualBoundingBoxDescent;
   }
+  // Вертикальное позиционирование всегда выполняем ПОСЛЕ масштабирования:
+  // нижняя граница видимого символа совпадает с нижней границей холста.
+  baseline=src.height-metrics.actualBoundingBoxDescent;
   ctx.fillText(ch,x,baseline);
 
   const out=document.createElement('canvas');
