@@ -406,7 +406,9 @@ function renderGlyph(ch,w,h,family){
   let fit=1;
   if(inkW>0 && inkH>0){
     const frameFit=Math.min(src.width/inkW,src.height/inkH);
-    fit=isUppercase?frameFit:Math.min(1,frameFit);
+    // Маленькие символы масштабируем только по высоте:
+    // широкая форма не должна уменьшать высоту и делать букву сплющенной.
+    fit=isUppercase?frameFit:Math.min(1,src.height/inkH);
   }
   if(fit!==1){
     size*=fit;
