@@ -70,7 +70,7 @@ textarea{width:100%;min-height:180px;resize:vertical;background:#0d0f14;color:#c
   </section>
   <section class="panel">
     <b>Индексы для Python char()</b>
-    <p class="small">Индекс начала каждой вкладки. Для 16×16: 0, затем 257, затем 514 и т. д.</p>
+    <p class="small">Байтовое смещение начала каждой вкладки. Для 16×16: 0, затем 770, затем 1540 и т. д.</p>
     <textarea id="pythonIndexes" readonly spellcheck="false" style="min-height:70px"></textarea>
     <div class="toolbar" style="margin-top:8px;margin-bottom:0">
       <button id="copyIndexes">Копировать Python-список</button>
@@ -172,16 +172,16 @@ function renderGrid(){
 
 function renderAll(){renderTabs();renderGrid()}
 
-/* Индексы для char():
+/* Байтовые смещения для char():
    первая вкладка начинается с 0;
-   каждая следующая прибавляет W*H + 1.
-   Для 16x16: 0, 257, 514...
+   каждая следующая прибавляет 2 байта заголовка + W*H*3 байта RGB.
+   Для 16x16: 0, 770, 1540...
 */
 function getCharIndexes(){
   let index=0;
   return tabs.map(t=>{
     const current=index;
-    index+=t.w*t.h+1;
+    index+=2+t.w*t.h*3;
     return current;
   });
 }
