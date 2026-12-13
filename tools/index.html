@@ -394,35 +394,28 @@ function renderGlyph(ch,w,h,family){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
 
-  const isUppercase=ch!==ch.toLowerCase() && ch===ch.toUpperCase();
-
-  // Не оставляем искусственную рамку/отступ: доступна вся область W × H.
-  let size=h*scale;
+  // Масштабирование возвращено к прежнему варианту:
+  // исходный размер 100*scale, уменьшаем только если символ не помещается.
+  let size=100*scale;
   ctx.font=`${size}px "${family}"`;
   let metrics=ctx.measureText(ch);
   let inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
   let inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+  const doesNotFit=inkW>src.width || inkH>src.height;
 
-  let fit=1;
-  if(inkW>0 && inkH>0){
-    const frameFit=Math.min(src.width/inkW,src.height/inkH);
-    // Маленькие символы масштабируем только по высоте:
-    // широкая форма не должна уменьшать высоту и делать букву сплющенной.
-    fit=isUppercase?frameFit:Math.min(1,src.height/inkH);
-  }
-  if(fit!==1){
-    size*=fit;
+  if(doesNotFit && inkW>0 && inkH>0){
+    size*=Math.min(src.width/inkW,src.height/inkH);
     ctx.font=`${size}px "${family}"`;
     metrics=ctx.measureText(ch);
   }
 
-  const scaledToFrame=isUppercase || fit<1;
   let x,baseline;
-  if(scaledToFrame){
+  if(doesNotFit){
+    // Если пришлось уменьшить — центрируем по видимым границам.
     x=(src.width+metrics.actualBoundingBoxLeft-metrics.actualBoundingBoxRight)/2;
     baseline=(src.height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   }else{
-    // Маленькие символы прижимаются к левому и нижнему краям без padding.
+    // Если помещается — только позиционируем влево и вниз, не меняя масштаб.
     x=metrics.actualBoundingBoxLeft;
     baseline=src.height-metrics.actualBoundingBoxDescent;
   }
