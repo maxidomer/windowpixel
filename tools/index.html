@@ -394,22 +394,19 @@ function renderGlyph(ch,w,h,family){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
 
-  // Сначала подбираем размер по реальным границам нарисованного символа,
-  // а не по высоте строки шрифта: это предотвращает обрезание крайних пикселей.
-  let size=h*scale*0.88;
-  const margin=scale;
+  // Подгоняем видимые границы глифа под всю рамку пользователя W × H.
+  // Масштабирование может как увеличивать, так и уменьшать исходный символ.
+  let size=100*scale;
   let metrics;
-  for(let i=0;i<3;i++){
-    ctx.font=`${size}px "${family}"`;
-    metrics=ctx.measureText(ch);
-    const inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
-    const inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
-    const fit=Math.min(
-      1,
-      (src.width-2*margin)/Math.max(1,inkW),
-      (src.height-2*margin)/Math.max(1,inkH)
-    );
-    size*=fit;
+  ctx.font=`${size}px "${family}"`;
+  metrics=ctx.measureText(ch);
+  let inkW=metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight;
+  let inkH=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+
+  if(inkW>0 && inkH>0){
+    size*=Math.min(src.width/inkW,src.height/inkH);
+  }else{
+    size=h*scale;
   }
 
   ctx.font=`${size}px "${family}"`;
