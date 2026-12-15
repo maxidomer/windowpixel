@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,11 @@ name = "windowpixel-byte"
 version = "0.1.0"
 description = "Чтение, запись, поиск, замена и копирование байтовых данных. Адреса начинаются с 1."
 readme = "README.md"
-requires-python = ">=3.13"
 dependencies = []
 license = { text = "MIT" }
 authors = [{ name = "Malahitt" }]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent"
 ]
 
