@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "windowpixel-input"
+version = "0.1.0"
+description = "Обработка мыши, клавиатуры, координат, прокрутки и жестов через события pixelcore."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = ["pygame-ce>=2.5.3", "windowpixel-core>=0.1.0"]
+license = { text = "MIT" }
+authors = [{ name = "Malahitt" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: OS Independent"
+]
+
+[tool.setuptools]
+py-modules = ["pixelinput"]
